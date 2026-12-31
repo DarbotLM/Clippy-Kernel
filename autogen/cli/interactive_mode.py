@@ -63,7 +63,13 @@ class InteractiveSession:
             try:
                 with open(self.session_file) as f:
                     data = json.load(f)
-                    self.conversation_history = data.get("history", [])
+                    history = data.get("history", [])
+                    if not isinstance(history, list):
+                        raise ValueError("Session history must be a list")
+                    self.conversation_history = history
+                    label = data.get("current_model")
+                    self.current_model = label if isinstance(label, str) else None
+                    # Files require explicit attachment in each new process.
                     logger.info(f"Loaded session with {len(self.conversation_history)} messages")
             except Exception as e:
                 logger.warning(f"Failed to load session: {e}")
@@ -122,6 +128,9 @@ class InteractiveSession:
                 # Save session after each interaction
                 self._save_session()
 
+            except EOFError:
+                # A closed terminal cannot provide another prompt.
+                break
             except KeyboardInterrupt:
                 self.console.print("\n[yellow]Session interrupted. Type 'exit' to quit.[/yellow]")
             except Exception as e:
